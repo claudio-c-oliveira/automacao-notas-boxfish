@@ -61,14 +61,26 @@ Drive sobrevivendo em produção).
 ```bash
 node scripts/gerar_workflows.js                                        # fonte → homolog + produção
 node scripts/validar_workflows.js                                      # valida todos
-npm test                                                               # bibliotecas + ciclo do Cost no simulador
+npm test                                                               # bibliotecas + ciclo do Cost + Gmail/cobrança no simulador
 node scripts/deploy_n8n.js workflows/fase1_solicitacao_nota.homolog.json
 node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homolog.json
 ```
 
-- `npm test` roda `tests/xlsx_conferencia.teste.js` e `tests/fase1_ciclo_cost.teste.js`. O
-  segundo executa os nodes do `.homolog.json` GERADO no simulador (`tests/simulador/motor_q.js`)
-  contra um Box falso (`tests/simulador/box_falso.js`). Rerodar a cada mudança na fonte.
+- `npm test` roda, em série, `tests/xlsx_conferencia.teste.js`, `tests/fase1_ciclo_cost.teste.js`
+  e `tests/fase1_gmail_cobranca.teste.js` (os dois últimos também sozinhos: `npm run test:ciclo` e
+  `npm run test:gmail`). Rerodar a cada mudança na fonte.
+  - `fase1_ciclo_cost` executa os nodes do `.homolog.json` GERADO no simulador
+    (`tests/simulador/motor_q.js`) contra um Box falso (`tests/simulador/box_falso.js`).
+  - `fase1_gmail_cobranca` executa os nodes do `.homolog.json` GERADO (e, em alguns casos, do
+    `.producao.json`) no mesmo simulador, com um Gmail falso (`tests/simulador/gmail_falso.js`),
+    relógio falso, `TZ=UTC` e dados sintéticos, sem rede. Cobre: marcadores (nome novo do Soft Pré,
+    marcador faltando só relata — D57, D53), data de Brasília no assunto, no `cobrancas` e no log
+    (D59), o `REF.` do assunto tirado da coluna J ou "conferir à mão" (D63), SOLICITADA MI sem
+    entrada no `cobrancas` (D41), Relatório com 0 candidatas (D40), coluna L na criação do
+    rascunho do pedido, sem duplicar (D65), cobrança em rascunho na mesma thread (D17, D61') e não
+    criar cobrança enquanto o rascunho do pedido ou o da cobrança anterior existe (D66). Qualquer
+    envio (send, reply, forward, envio de rascunho, POST `.../send`) conta como violação em
+    qualquer modo (D64). Grava o resultado em `_lixo/zz-temp-gmail-cobranca-resultado.json`.
 - `deploy_n8n.js` tem trava: só publica `.homolog.json`. Produção exige
   `--producao --confirmo-producao` e o OK explícito do Claudio. Ele atualiza por id (achado pelo
   nome), não ativa nada e não mexe em credencial. **Antes de publicar por cima, guarde em
@@ -85,6 +97,11 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 - **Ele não consegue copiar texto do terminal.**
   - Toda resposta vai também em `_saidas/resumo-ultima-entrega.md`, com o texto do chat na
     íntegra, **sobrescrevendo** o arquivo a cada vez.
+  - Exceção permanente: gravar em _saidas/ (resumo-ultima-entrega.md, decisões pendentes e
+    sugestões para o spec) é obrigatório e sempre autorizado. Pedidos como 'não altere nada', 'só
+    leitura' ou 'não mexa em outros arquivos' não incluem _saidas/. Essa exceção prevalece sobre a
+    regra da mais restritiva do CLAUDE.md global. Só não grave se eu disser expressamente para não
+    gravar em _saidas/.
   - Perguntas de decisão vão em `_saidas/decisao-pendente-AAAA-MM-DD-<assunto>.txt`.
 - **Numeração:** "passo" é **sempre** a numeração do C.8 do plano
   (`_saidas/plano-fase1-migracao-2026-10-28.md`); "rodada" é a contagem dos prompts do Claudio
