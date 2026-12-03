@@ -3,6 +3,13 @@
 Arquivo lido automaticamente a cada sessão. Serve para uma sessão nova (ou depois de um
 reboot) retomar sem precisar reconstruir o contexto pelo histórico da conversa.
 
+## Papel e stack
+
+- Você é o desenvolvedor da automação n8n da Box Fish. O Claudio decide as regras de negócio. O
+  spec é a fonte da verdade e só muda pelo chat com o Claudio.
+- Stack: n8n em Docker na VM `n8n-boxfish`; Node.js nos scripts e nos Code nodes; `exceljs` (só
+  leitura do Cost); `xlsx`/SheetJS; `jszip` (escrita cirúrgica e conferência).
+
 ## A fonte da verdade é o spec, em `docs/spec/`
 
 O spec foi dividido em 24/10/2026. `docs/spec.md` é só a porta de entrada.
@@ -27,11 +34,32 @@ Para a estrutura do código (scripts, workflows, config e quem chama quem), veja
 
 **Nunca invente regra que não esteja no spec.** Em caso de dúvida ou ambiguidade, pare e
 pergunte, em vez de decidir sozinho. Se o CLAUDE.md ou o mapa contradisserem o spec, vale o spec;
-registre a contradição.
+registre a contradição. Exceção: as "Decisões vigentes" abaixo prevalecem sobre o spec até ele ser atualizado.
 
 **NÃO edite `docs/spec.md` nem `docs/spec/*`.** Para propor mudança, escreva a sugestão em
 `_saidas/sugestoes-para-spec-AAAA-MM-DD.md`. O usuário leva ao Claude (chat), aplica no spec
 oficial e devolve o arquivo para commit. Isso evita conflito entre edições suas e as dele.
+
+## Decisões vigentes que prevalecem sobre o spec até ele ser atualizado
+
+- **Nunca enviar e-mail (D64):** a automação só cria rascunhos, em todas as fases, em homolog e em
+  produção. O modo não muda isso. Qualquer envio é violação.
+- **Coluna L (D65):** recebe `SOLICITADA MI` sempre que o rascunho do pedido é criado com sucesso,
+  em qualquer modo. Não vale para "conferir à mão", sem pedido ou sem threadId. A cobrança nunca
+  mexe na L. `AGUARDAR DOCS` também recebe L. `PROGRAMAR ATÉ` recebe L na criação do rascunho.
+- **Sem duplicar rascunho (D66):** não cria a cobrança se o rascunho do pedido ou o da cobrança
+  anterior ainda existir. Só um 404 claro conta como "não existe mais"; outro erro vira "não
+  consegui verificar" e não cria. A deduplicação vale também em homolog.
+- **Cobrança (D61'):** a data-base é a de `PROGRAMAR ATÉ`, ou o dia do pedido em `SOLICITAR`. A
+  primeira cobrança é no dia seguinte, depois a cada 5 dias, até cerca de 5 dias antes do
+  vencimento da NF. `ENVIAR ATÉ` é o prazo do colaborador.
+- **REF. do assunto (D63''):** é o mês trabalhado, tirado da descrição da coluna J. Palavra
+  escrita vence (JOB, DIÁRIA/DIÁRIAS, PACOTE, REF). Sem palavra e um mês: `REF. [MÊS]`. Sem
+  palavra e meses diferentes: `REF. JOB`. DIÁRIA só se estiver escrita. Parcela como está na
+  descrição. Dois blocos: `REF. MÊS1 E MÊS2`. Contradição ou ilegível: "conferir à mão", sem
+  rascunho.
+- **Marcador faltando só relata (D57)** e **data de Brasília no assunto, no `cobrancas` e no log
+  (D59)**.
 
 ## Arquitetura: fonte única gera os dois ambientes
 
@@ -75,12 +103,13 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
     `.producao.json`) no mesmo simulador, com um Gmail falso (`tests/simulador/gmail_falso.js`),
     relógio falso, `TZ=UTC` e dados sintéticos, sem rede. Cobre: marcadores (nome novo do Soft Pré,
     marcador faltando só relata — D57, D53), data de Brasília no assunto, no `cobrancas` e no log
-    (D59), o `REF.` do assunto tirado da coluna J ou "conferir à mão" (D63), SOLICITADA MI sem
+    (D59), o `REF.` do assunto tirado da coluna J ou "conferir à mão" (D63''), SOLICITADA MI sem
     entrada no `cobrancas` (D41), Relatório com 0 candidatas (D40), coluna L na criação do
     rascunho do pedido, sem duplicar (D65), cobrança em rascunho na mesma thread (D17, D61') e não
     criar cobrança enquanto o rascunho do pedido ou o da cobrança anterior existe (D66). Qualquer
     envio (send, reply, forward, envio de rascunho, POST `.../send`) conta como violação em
     qualquer modo (D64). Grava o resultado em `_lixo/zz-temp-gmail-cobranca-resultado.json`.
+- Todo deploy, inclusive o de homolog, só com autorização explícita do Claudio.
 - `deploy_n8n.js` tem trava: só publica `.homolog.json`. Produção exige
   `--producao --confirmo-producao` e o OK explícito do Claudio. Ele atualiza por id (achado pelo
   nome), não ativa nada e não mexe em credencial. **Antes de publicar por cima, guarde em
@@ -99,8 +128,8 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
     íntegra, **sobrescrevendo** o arquivo a cada vez.
   - Exceção permanente: gravar em _saidas/ (resumo-ultima-entrega.md, decisões pendentes e
     sugestões para o spec) é obrigatório e sempre autorizado. Pedidos como 'não altere nada', 'só
-    leitura' ou 'não mexa em outros arquivos' não incluem _saidas/. Essa exceção prevalece sobre a
-    regra da mais restritiva do CLAUDE.md global. Só não grave se eu disser expressamente para não
+    leitura' ou 'não mexa em outros arquivos' não incluem _saidas/. É a exceção prevista no item 6 da
+    seção de prioridade do CLAUDE.md global. Só não grave se eu disser expressamente para não
     gravar em _saidas/.
   - Perguntas de decisão vão em `_saidas/decisao-pendente-AAAA-MM-DD-<assunto>.txt`.
 - **Numeração:** "passo" é **sempre** a numeração do C.8 do plano
@@ -137,9 +166,9 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 
   | Workflow | id | Versão publicada |
   |---|---|---|
-  | Fase 1 — Solicitação de nota (Homolog) | `wChwOegL6fooohxz` | **migrada**, republicada em 31/10/2026 (216 nodes, ciclo cirúrgico do Cost) |
+  | Fase 1 — Solicitação de nota (Homolog) | `wChwOegL6fooohxz` | **migrada**, republicada em 09/11/2026 (215 nodes, versionId `dc0513dc`, ciclo cirúrgico do Cost, D61' a D66, sem nó de envio) |
   | Fase 1 — Despachante por fonte (Homolog) | `Um24Adj3mZK2n5rM` | 11/09 (não precisou mudar) |
-  | Fase 1 — Solicitação de nota (Produção) | `cNspHK45vaYDsFmb` | **antiga, de 11/09** |
+  | Fase 1 — Solicitação de nota (Produção) | `cNspHK45vaYDsFmb` | **antiga, de 11/09** (121 nodes) |
   | Fase 1 — Despachante por fonte (Produção) | `ox5wWLBcW8J5pmBB` | 11/09 |
   | Error Handler — Notas Fiscais Box Fish | `deEtoV7P9xYBbWDZ` | 11/09, **ativo** |
 
@@ -156,7 +185,7 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
     (ids, nome e dono esperados, pastas de backup, retenção, janela de silêncio, cabeçalho da
     NOTAS, regra da coluna Q e `ids_proibidos`). **O mesmo arquivo tem de estar na VM**, em
     `/opt/box-fish-config/`: nenhum script copia; quem copia é o Claudio, por SSH. A fonte confere
-    a `versao` (hoje `2026-10-29.2`) e para se divergir.
+    a `versao` (hoje `2026-11-07.1`) e para se divergir.
   - **`ids_proibidos`:** os IDs antigos dos Cost (`2028817453680`, `2366859928452`) em qualquer
     ambiente, e no homolog também os Cost reais. Nenhum desses ids pode aparecer nos arquivos da
     Fase 1.
@@ -173,8 +202,8 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
   - **Arquivos que a Fase 1 GRAVA na VM:** `cobrancas`, `log_diario` e `estado_cost` (com
     `_hml` em homolog). O n8n é uid 1000: esses arquivos têm de ter dono `ubuntu:ubuntu`; com
     `root:root` a gravação falha.
-  - **Pendente:** D17 (a cobrança "em rascunho" ainda ENVIA; corrigir antes do passo 11). Até lá,
-    o `cobrancas_hml.json` da VM fica vazio (`{}`) nos testes (D32).
+  - **D17 resolvido:** a Fase 1 não tem nó de envio (D64); a cobrança é sempre rascunho. Nos
+    testes, o `cobrancas_hml.json` da VM fica vazio (`{}`) (D32).
 - **Error Handler:** publicado e **ativo**. Alerta no Telegram em qualquer falha.
 - **Fase 2** (3 workflows): migrados para fonte única em 08/09 e **não publicados**. Ainda têm
   bloqueadores conhecidos (spec, seção 8 de `01-arquitetura-infra.md`):
@@ -190,7 +219,8 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 - **Rollback via Telegram (spec 13.3):** não existe. A Fase 1 migrada já manda o recibo de cada
   escrita no Telegram (backup, sha1 antes e depois, células e como restaurar).
 - **Comandos `/modo` e `/apelido` do Telegram:** não existem. O `/resumo` existe em arquivo e não
-  está publicado. Para trocar o modo, edite `/opt/box-fish-config/config_execucao.json` na VM.
+  está publicado. Para trocar o modo, edite `/opt/box-fish-config/config_execucao.json` na VM. O modo não
+  controla mais envio: nada é enviado (D64).
 
 ## Cost Report (spec 13.4 a 13.6) — regras fixas
 
@@ -201,6 +231,7 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 
 - **Os ids, nomes e pastas valem pelo `config/cost_reports*.json`**, nunca por constante no
   código. Nunca assumir outro arquivo nem usar fallback.
+- **Toda escrita nas colunas Q e N do Cost é pelo modo cirúrgico**, como a da L.
 - **Ninguém renomeia pastas nem arquivos no Drive ou no Box:** a automação depende dos nomes.
 - **Gravar só com `scripts/lib/xlsx_cirurgico.js`**, que reescreve só o XML da aba NOTAS e copia
   o resto byte a byte. **Nunca gravar com exceljs**: ele reconstrói o pacote e destrói a
@@ -290,8 +321,8 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
   (`GET /files/{id}/versions`). Não dá para restaurar versão por API; restaurar = subir o
   backup como nova versão (lock → upload com If-Match → unlock).
 - **Code node sem `crypto`**: sha1 em JS puro (a função `sha1` de `scripts/lib/xlsx_conferencia.js`).
-- **Modo `rascunho` não protege a planilha:** a coluna N é gravada em qualquer modo, e a
-  cobrança "em rascunho" ainda envia (D17).
+- **Modo `rascunho` não protege a planilha:** a coluna N é gravada em qualquer modo, e a L também
+  (D65). A Fase 1 nunca envia e-mail (D64).
 
 ## Onde escrever arquivos
 
