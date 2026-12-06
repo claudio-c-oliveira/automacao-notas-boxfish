@@ -109,7 +109,7 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
     criar cobrança enquanto o rascunho do pedido ou o da cobrança anterior existe (D66). Qualquer
     envio (send, reply, forward, envio de rascunho, POST `.../send`) conta como violação em
     qualquer modo (D64). Grava o resultado em `_lixo/zz-temp-gmail-cobranca-resultado.json`.
-- Todo deploy, inclusive o de homolog, só com autorização explícita do Claudio.
+- Deploy de homolog: autorizado em "Autonomia do Claude Code". Deploy de produção: só com o OK explícito do Claudio.
 - `deploy_n8n.js` tem trava: só publica `.homolog.json`. Produção exige
   `--producao --confirmo-producao` e o OK explícito do Claudio. Ele atualiza por id (achado pelo
   nome), não ativa nada e não mexe em credencial. **Antes de publicar por cima, guarde em
@@ -124,8 +124,9 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 ## Regras de trabalho com o usuário (Claudio)
 
 - **Ele não consegue copiar texto do terminal.**
-  - Toda resposta vai também em `_saidas/resumo-ultima-entrega.md`, com o texto do chat na
-    íntegra, **sobrescrevendo** o arquivo a cada vez.
+  - Toda resposta vai em `_saidas/resumo-ultima-entrega.md`, com o texto completo,
+    **sobrescrevendo** o arquivo a cada vez. Na tela, mostre no máximo 3 linhas (o que foi feito e
+    onde está o arquivo).
   - Exceção permanente: gravar em _saidas/ (resumo-ultima-entrega.md, decisões pendentes e
     sugestões para o spec) é obrigatório e sempre autorizado. Pedidos como 'não altere nada', 'só
     leitura' ou 'não mexa em outros arquivos' não incluem _saidas/. É a exceção prevista no item 6 da
@@ -135,12 +136,13 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 - **Numeração:** "passo" é **sempre** a numeração do C.8 do plano
   (`_saidas/plano-fase1-migracao-2026-10-28.md`); "rodada" é a contagem dos prompts do Claudio
   (1ª, 2ª, …). Nunca chamar uma parte de rodada de "passo".
-- **Não rode o Manual Trigger nem execute workflow** sem confirmação explícita dele. Ele roda e
-  reporta o resultado.
+- **Manual Trigger e execução de workflow:** em HOMOLOG você pode rodar sem perguntar (veja
+  "Autonomia do Claude Code" abaixo). Em PRODUÇÃO, nunca sem o OK explícito dele.
 - **Testes de verdade, não análise estática.** Use workflows descartáveis
   (`ZZ-TEMP … (apagar)`), inativos, só com Manual Trigger, sem webhook e sem `errorWorkflow`.
-  Crie-os via API, só com o OK dele, e mostre antes a lista exata de chamadas (qual escreve e qual
-  só lê). Depois de executados: ler o resultado, gravar em `_saidas/`, apagar a execução e o
+  Crie-os via API. Se só leem (GET), pode criar e rodar sem pedir (veja "Autonomia do Claude
+  Code"); se algum escreve fora das cópias `ZZ-HML`, só com o OK dele e mostrando antes a lista
+  exata de chamadas (qual escreve e qual só lê). Depois de executados: ler o resultado, gravar em `_saidas/`, apagar a execução e o
   workflow, e conferir o 404. Vários bugs só apareceram assim.
 - **Só pode existir 1 workflow ZZ-TEMP por vez na instância.** O script recusa criar outro.
 - **Commit e push quem faz é o Claudio.**
@@ -150,6 +152,64 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
   existente, sem trocar o dono: `printf '{}\n' | sudo tee <arquivo> > /dev/null` para esvaziar,
   `sudo cp <cópia> <arquivo>` para restaurar. Nunca `>` direto nem `sudo cp -p` sobre arquivo do
   n8n.
+- **Acesso à VM pelo Claude Code:** `gcloud compute ssh claudio_desenvolvedor@n8n-boxfish
+  --zone=us-east1-c --command '...'` (o gcloud do Claudio já está logado). Vale a mesma regra do
+  `sudo` acima. Para enviar arquivo: `gcloud compute scp <arquivo>
+  claudio_desenvolvedor@n8n-boxfish:/tmp/<nome> --zone=us-east1-c` e depois `sudo cp` sobre o
+  arquivo existente, conferindo o sha1 antes e depois.
+
+## Autonomia do Claude Code (autorização permanente do Claudio)
+
+Contexto: a Dani encerrou o projeto e guardou cópia dos Cost reais. O Claudio quer terminar
+rápido e não quer rodar teste por teste nem ficar clicando no n8n. Esta seção é a autorização
+explícita dele para o que está em "Livre"; ela vale como a autorização que o CLAUDE.md global exige.
+
+**Livre (não pergunte, relate no resumo):** tudo em HOMOLOG.
+- Gerar, validar, testar e publicar (deploy) os `.homolog.json`.
+- Rodar o despachante e a Fase 1 de homolog (Manual Trigger) pelo meio que você verificar que
+  funciona (por exemplo `docker exec n8n n8n execute --id <id>` na VM, ou a API). Na primeira vez,
+  teste o meio só com leitura (`--help`) e registre qual funcionou em `_saidas/`.
+- Escrever nas cópias `ZZ-HML_…`, inclusive mudar várias linhas e testar a planilha inteira, sempre
+  pelo ciclo cirúrgico. Criar rascunhos de teste (nunca enviar).
+- Usar a VM por `gcloud compute ssh` (ver "Regras de trabalho"): ler arquivos, trocar os arquivos
+  `*_hml.json` de `/opt/box-fish-config/` (sha1 antes e depois) e zerar `cobrancas_hml.json`.
+- Criar e rodar ZZ-TEMP só de leitura, um por vez; apagar depois e conferir o 404. Liste as
+  chamadas no relatório.
+- Homologação em lote: rode de uma vez todas as fases publicadas (hoje só a Fase 1; as Fases 2, 3
+  e 4 só depois de publicadas), junte todos os erros e corrija em lote. Não repita o teste de
+  backup e restauração, que já foi provado. As proteções continuam ativas no código.
+
+**Pede o OK explícito do Claudio, a cada vez:**
+- Qualquer escrita no Cost real (colunas L, N, Q) e qualquer ZZ-TEMP que escreva fora das cópias.
+- Copiar notas para o Drive real (arquivamento) ou mexer em pastas do Drive real.
+- Deploy de produção, ativar o Schedule, rodar workflow de produção, trocar arquivo de config de
+  produção na VM (os sem `_hml`).
+
+**Nunca:** enviar e-mail (D64) ou mensagem de teste no Telegram sem pedido; gravar o Cost com
+exceljs; cancelar o despachante no meio da execução; editar o spec ou CLAUDE.md; fazer commit ou
+push; remover ou simplificar proteção (backup, lock, conferência, restauração); apagar execução
+que não seja de ZZ-TEMP; gravar segredo em arquivo. Se uma etapa "Livre" falhar de forma
+inesperada, pare e relate; não contorne proteção.
+
+## Economia de contexto e tokens
+
+- Não despeje resultados longos na tela nem no contexto. Em shell, limite a saída com `head`,
+  `tail` e `grep`. Em `_saidas/` e `_lixo/` (ignoradas pelo Git) use `/usr/bin/grep` ou
+  `rg --no-ignore`.
+- Ao fim de cada fase ou rodada, sugira `/compact`.
+
+## Modelos e subagentes
+
+- Trabalhe no modelo principal (Sonnet). Não use o advisor.
+- Delegue ao subagente `leitor-haiku`: leitura de arquivos, contagens, conferência simples de
+  formato e resumos. Não delegue a ele nada que escreva em dados reais, nem a verificação das
+  proteções do Cost (backup, sha1, lock, comparação, restauração, releitura 404): isso é do
+  Sonnet e, em caso difícil, do `consultor-opus`.
+- Decisões difíceis (regra ambígua, causa de bug que se repete, arquitetura): consulte o
+  subagente `consultor-opus` com briefing completo, porque ele não vê a conversa. O briefing traz
+  o objetivo, o que já foi tentado, os arquivos relevantes, as restrições (incluindo "não
+  escrever fora de `_saidas/` e `_lixo/`") e a pergunta exata. A decisão e a execução continuam
+  sendo suas. Regra de negócio nova continua sendo do Claudio: pare e pergunte.
 
 ## Estado atual (atualize quando mudar)
 
@@ -277,7 +337,7 @@ node scripts/validar_workflows.js --remoto workflows/fase1_solicitacao_nota.homo
 
 ## Infraestrutura (detalhes no `01-arquitetura-infra.md`, 7.6)
 
-- n8n em `https://n8n.carvalhodeoliveira.com`, Docker puro na VM `n8n-boxfish` (GCP).
+- n8n em `https://n8n.carvalhodeoliveira.com`, Docker puro na VM `n8n-boxfish` (GCP, zona `us-east1-c`).
 - Chave da API do n8n no `.env` (gitignored). `scripts/lib/n8n_api.js` a carrega.
 - Config de execução: `/home/node/.n8n-files/box-fish-config/` no container ←
   `/opt/box-fish-config/` no host (bind mount). **Não use `/home/node/.n8n/`**: o n8n bloqueia

@@ -16,11 +16,11 @@ Tudo roda em nuvem, dentro do próprio n8n — sem script separado rodando por f
   - Nos casos de locação/fornecedor (REC / REC+NF — seção 3.2.1), identificar qual linha da planilha corresponde a NOTA FISCAL e qual corresponde a RECIBO, quando isso não estiver marcado de forma inequívoca na Descrição.
   - Reconhecer e remover menções ao nome do projeto (REUNION, AREP, SOFT PRE, PNS/PNL etc.) de dentro do texto da coluna J antes de montar o corpo do e-mail — esse nome não deve ser replicado no corpo, pois já aparece no assunto.
   - Regra geral de segurança (vale para toda a Fase 1, não só estes 3 pontos): sempre que o agente encontrar uma situação que não foi mapeada nesta especificação, ele NUNCA pode inventar ou adivinhar. Ele para o processamento daquela linha, envia um alerta via Telegram para a Michelle descrevendo o ponto de indecisão, onde foi encontrado (planilha/linha/projeto) e o que ele já fez até ali, para que ela resolva manualmente.
-- Hospedagem: instância e2-micro do Google Cloud Free Tier (gratuita para sempre, região EUA), rodando o n8n 24/7 sem custo nem dependência de notebook.
+- Hospedagem: VM e2-small no Google Cloud (região EUA), rodando o n8n 24/7 sem depender de notebook. Detalhes na seção 7.6. Não é mais Free Tier: o faturamento do projeto precisa estar ativo (a VM não ligou em 02/12/2026 por falta de faturamento).
 - **Agendamento — só dias úteis**: o disparo automático (Schedule Trigger) roda de SEGUNDA A SEXTA-FEIRA apenas — não roda sábado nem domingo. Vale para as 3 fases (não é regra exclusiva da Fase 1). O disparo manual (Manual Trigger), usado durante os testes, não é afetado por essa regra — pode ser usado em qualquer dia.
 - **Frequência do disparo automático em produção — decidido em 27/08, horário fechado em 29/08**: de 3 em 3 horas, das 9h às 21h, dias úteis (seção acima). Horários de disparo: 9h, 12h, 15h, 18h, 21h. Contexto da decisão: "SOLICITAR URG" não exige resposta em tempo real — o gargalo real está no colaborador enviar a nota depois de receber o pedido, não na velocidade da Michelle solicitando; "urgente" aqui significa "processar ainda no mesmo dia", não "imediatamente". Por isso um intervalo de poucas horas (não minutos, não hora em hora) já atende a urgência real do processo.
 - Erros: "Error Workflow" nativo do n8n — qualquer falha dispara aviso automático no Telegram.
-- Credencial de IA: no Claude Console, o cartão de pagamento fica no nível da conta/organização (não por chave nem por workspace) — todas as chaves de uma mesma conta são cobradas no mesmo cartão. Por isso o projeto usa **duas contas Anthropic separadas**: (1) chave de dev/homologação `n8n-boxfish-notas-hml`, criada na conta pessoal do Claudio, cartão dele; (2) chave de produção, a criar numa conta nova aberta com o e-mail da Michelle (michelle.mimiaguia@gmail.com), cartão dela — contas e cobranças 100% independentes. No n8n isso vira duas credenciais separadas ("Claude account (dev)" e "Claude account (produção)"), trocadas conforme o perfil ativo (homolog/produção), do mesmo jeito que já é feito com os e-mails de teste (seção 7.4). Recomendado usar o modelo **Claude Haiku 4.5** para a extração de dados do PDF (tarefa estruturada e repetitiva, custo bem menor que Sonnet/Opus, com qualidade suficiente para esse tipo de extração).
+- Credencial de IA: no Claude Console, o cartão de pagamento fica no nível da conta/organização (não por chave nem por workspace) — todas as chaves de uma mesma conta são cobradas no mesmo cartão. Por isso o projeto usa **duas contas Anthropic separadas**: (1) chave de dev/homologação `n8n-boxfish-notas-hml`, criada na conta pessoal do Claudio, cartão dele; (2) chave de produção, a criar numa conta nova aberta com o e-mail da Michelle (michelle.mimiaguia@gmail.com), cartão dela — contas e cobranças 100% independentes. No n8n isso vira duas credenciais separadas ("Claude account (dev)" e "Claude account (produção)"), trocadas conforme o perfil ativo (homolog/produção), do mesmo jeito que já é feito com os e-mails de teste (seção 7.4). **Modelo por etapa: ver a seção 7.7 (decisão de 06/12/2026). Ela substitui a recomendação anterior de usar o Claude Haiku 4.5 na extração de dados do PDF.**
 
 ### 7.2 Trava de arquivo no Box (evitar sobrescrita)
 A API do Box permite consultar e travar/destravar um arquivo, impedindo que outra pessoa suba uma nova versão por cima enquanto a automação trabalha.
@@ -40,7 +40,7 @@ PENDENTE: Confirmar com teste real, na implementação, se o campo "lock" da API
 Se, na prática, a Michelle sentir falta de mais detalhe ou de outro formato, ela sinaliza e o formato é ajustado depois — não é definitivo, é o ponto de partida.
 
 ### 7.5 Estimativa de custo mensal da API Claude
-Custo pago por token (sem mensalidade fixa — só paga o que usar). Preços oficiais atuais (ago/2026): Haiku 4.5 = US$ 1/US$ 5 por milhão de tokens (entrada/saída); Sonnet 5 = US$ 2/US$ 10 por milhão (preço promocional válido até 31/08/2026, depois volta a US$ 3/US$ 15).
+Custo pago por token (sem mensalidade fixa — só paga o que usar). Preços de referência (ago/2026): Haiku 4.5 = US$ 1/US$ 5 por milhão de tokens (entrada/saída); Sonnet 5 = US$ 2/US$ 10 por milhão (preço promocional que valeu até 31/08/2026; depois disso o preço previsto era US$ 3/US$ 15). Preços atuais: conferir no Claude Console antes de recalcular.
 Estimativa para o volume deste projeto (~50 a 150 notas fiscais/mês somando os 3 projetos, 1 a 2 chamadas de IA por nota — extração + eventual formatação):
 | Cenário | Modelo | Estimativa mensal |
 |---|---|---|
@@ -49,15 +49,17 @@ Estimativa para o volume deste projeto (~50 a 150 notas fiscais/mês somando os 
 | Volume alto (~150+ notas/mês, picos no dia 10) | Haiku 4.5 | US$ 3 a US$ 6 |
 | Mesmo volume, usando Sonnet 5 em vez de Haiku | Sonnet 5 | 2 a 3x o valor acima |
 PENDENTE: valores são estimativa pré-implementação; confirmar custo real após o primeiro mês em produção, acompanhando pelo painel de custos do Claude Console. Recomendado configurar um limite de gasto mensal (spend limit) na chave de API como proteção extra.
+PENDENTE (06/12/2026): a tabela acima assume o Haiku 4.5 na extração. Com a decisão da seção 7.7 (Sonnet na extração, Haiku nas tarefas simples, Opus só no escalonamento), o custo precisa ser recalculado com os preços vigentes. Não foi recalculado.
 
 ### 7.6 Infraestrutura da VM do n8n (referência fixa — não perguntar de novo)
 
 **Google Cloud**
 - Projeto: `automacao-notas-boxfish`
 - Instância: `n8n-boxfish`, zona `us-east1-c`
-- Tipo de máquina: e2-small (upgrade do e2-micro original, por saturação de CPU)
+- Tipo de máquina: e2-small (upgrade do e2-micro original, por saturação de CPU). Não é Free Tier.
+- Faturamento: precisa estar ativo no projeto; sem ele a VM não liga (erro de 02/12/2026, resolvido ao ativar a conta completa).
 - SO: Ubuntu 22.04
-- IP externo: pode mudar se a instância for parada/reiniciada — sempre conferir no Console antes de assumir
+- IP externo: pode mudar se a instância for parada/reiniciada — sempre conferir no Console antes de assumir. Mudou duas vezes em 02/12/2026, e o registro A do Cloudflare precisou ser atualizado a cada vez. PENDENTE: reservar um IP estático e ligá-lo à VM.
 
 **Domínio e HTTPS**
 - Domínio: `n8n.carvalhodeoliveira.com`
@@ -76,7 +78,7 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
 - Nome do container: `n8n`
 - Imagem: `n8n-custom:latest` (customizada, não é a `n8nio/n8n` oficial pura — ver exceljs abaixo)
 - Volume nomeado `n8n_data`, montado em `/home/node/.n8n` dentro do container (workflows e credenciais — sobrevive se o container for recriado)
-- Bind mount `/opt/box-fish-config` (host) → `/home/node/.n8n-files/box-fish-config` (container): os 5 arquivos JSON de estado do projeto. Ver "Arquivos de configuração" abaixo pra entender por que eles NÃO ficam mais dentro de `/home/node/.n8n`.
+- Bind mount `/opt/box-fish-config` (host) → `/home/node/.n8n-files/box-fish-config` (container): os arquivos JSON de configuração e estado do projeto (7 arquivos, mais as versões `_hml`). Ver "Arquivos de configuração" abaixo pra entender por que eles NÃO ficam mais dentro de `/home/node/.n8n`.
 - Comando completo usado pra subir o container (referência caso precise recriar):
   ```
   docker run -d --restart unless-stopped --name n8n -p 5678:5678 \
@@ -84,18 +86,19 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
     -e N8N_PROTOCOL=https \
     -e WEBHOOK_URL=https://n8n.carvalhodeoliveira.com/ \
     -e N8N_EDITOR_BASE_URL=https://n8n.carvalhodeoliveira.com/ \
-    -e NODE_FUNCTION_ALLOW_EXTERNAL=exceljs,xlsx \
+    -e NODE_FUNCTION_ALLOW_EXTERNAL=exceljs,xlsx,jszip \
     -e NODE_PATH=/usr/local/lib/node_modules_extra/node_modules \
     -v n8n_data:/home/node/.n8n \
     -v /opt/box-fish-config:/home/node/.n8n-files/box-fish-config \
     n8n-custom:latest
   ```
 
-**Bibliotecas de planilha: exceljs + SheetJS (`xlsx`) — as duas, cada uma pelo que a outra não faz**
-- `exceljs` → **Cost Report (.xlsx)**. É a única das duas que expõe a **cor de preenchimento** da célula, que é o que separa AREP de REUNION (seção 6).
+**Bibliotecas de planilha: exceljs, SheetJS (`xlsx`) e jszip — cada uma pelo que as outras não fazem**
+- `exceljs` → **Cost Report (.xlsx), somente leitura**. É a única que expõe a **cor de preenchimento** da célula, que é o que separa AREP de REUNION (seção 6). Nunca gravar o Cost com o exceljs: ele reconstrói o pacote e destrói a formatação condicional e os estilos (estrago de setembro).
 - `xlsx` (SheetJS) → **planilhas de Contratos (.xlsb)**. O exceljs **não lê .xlsb**, e o modo como ele falha é o perigoso: abre o arquivo (por fora é um zip, igual .xlsx), não encontra as partes internas que espera (num .xlsb são `.bin`, não `.xml`) e devolve um documento com **zero abas, sem erro nenhum**. Isso faria a automação tratar todo mundo como "sem contrato". Verificado nos 3 arquivos reais.
-- Ambas instaladas numa pasta ISOLADA dentro da imagem customizada (`/usr/local/lib/node_modules_extra/`), não dentro da pasta do n8n (o `package.json` do n8n usa formato `catalog:` do pnpm, incompatível com npm comum)
-- **Instalar a lib não basta**: `NODE_FUNCTION_ALLOW_EXTERNAL` precisa listar as duas (`exceljs,xlsx`), senão o n8n bloqueia o `require` mesmo com a biblioteca presente.
+- `jszip` → **escrita cirúrgica e conferência do Cost** (`scripts/lib/xlsx_cirurgico.js` e `xlsx_conferencia.js`): reescreve só o XML da aba NOTAS e copia o resto byte a byte.
+- Todas instaladas numa pasta ISOLADA dentro da imagem customizada (`/usr/local/lib/node_modules_extra/`), não dentro da pasta do n8n (o `package.json` do n8n usa formato `catalog:` do pnpm, incompatível com npm comum)
+- **Instalar a lib não basta**: `NODE_FUNCTION_ALLOW_EXTERNAL` precisa listar as três (`exceljs,xlsx,jszip`), senão o n8n bloqueia o `require` mesmo com a biblioteca presente.
 - **Estrutura real das planilhas de contratos** (verificada nos 3 arquivos): cabeçalho na **linha 3**, não na 1; abas `EQUIPE E E FORNECEDORES`, `PRESTAÇÃO DE SERVIÇO + LOCAÇÃO` e `CANCELADOS_DISTRATOS`, com **layouts diferentes** entre si (na primeira a empresa fica na coluna J, na segunda na F). Por isso o workflow localiza as colunas pelo **nome do cabeçalho** (`STATUS`, `NOME`, `INFORMAÇÕES DA EMPRESA`), não por letra fixa.
 - Dockerfile da imagem customizada, em `~/n8n-custom/Dockerfile` no host (cópia versionada em `infra/Dockerfile`):
   ```
@@ -104,7 +107,7 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
   RUN mkdir -p /usr/local/lib/node_modules_extra
   WORKDIR /usr/local/lib/node_modules_extra
   RUN npm init -y
-  RUN npm install exceljs xlsx
+  RUN npm install exceljs xlsx jszip
   USER node
   ```
 
@@ -115,6 +118,9 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
   - `/home/node/.n8n-files/box-fish-config/cobrancas.json`
   - `/home/node/.n8n-files/box-fish-config/log_diario.json`
   - `/home/node/.n8n-files/box-fish-config/pendencias_identificacao.json`
+  - `/home/node/.n8n-files/box-fish-config/cost_reports.json` (ids, nomes e pastas de backup dos Cost; a Fase 1 confere a `versao` e para se divergir; copiado pelo Claudio a partir de `config/`, nenhum script copia)
+  - `/home/node/.n8n-files/box-fish-config/estado_cost.json` (impressão digital do último Cost conhecido; só na VM, fora do Git)
+  - Em homologação, os mesmos nomes com sufixo `_hml` (decisão de 07/09, seção 8). Os arquivos que a Fase 1 grava (`cobrancas`, `log_diario` e `estado_cost`) precisam ter dono `ubuntu:ubuntu` (uid 1000, o do n8n); com `root:root` a gravação falha.
 - No HOST da VM esses arquivos ficam em `/opt/box-fish-config/` (bind mount). Dá pra editar o `config_execucao.json` direto por SSH com `nano`, sem `docker exec`.
 
 **⚠️ Por que NÃO ficam dentro de `/home/node/.n8n/` (mudança de 24/08/2026)**: originalmente a pasta era `/home/node/.n8n/box-fish-config/`. A partir de uma versão recente, o n8n passou a BLOQUEAR por padrão o acesso dos nodes "Read/Write File from Disk" a qualquer arquivo dentro da pasta `.n8n` — mudança de segurança deliberada, ligada à correção da CVE-2025-68697. O sintoma é o erro `Access to the file is not allowed.` mesmo com o arquivo existindo e sendo legível via `docker exec`. Não é erro de configuração nossa e não há como desligar por node.
@@ -122,7 +128,7 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
 - **Cuidado ao testar isso**: `fileSelector` é um GLOB e a permissão é checada por ARQUIVO CASADO, não pelo padrão. Testar com um caminho onde o arquivo ainda não existe casa zero arquivos, não dispara checagem nenhuma e devolve "sucesso com zero itens" — o que faz QUALQUER caminho parecer liberado. Um teste válido precisa gravar o arquivo antes (ou usar um que exista).
 - Por isso **não** usamos a variável `N8N_RESTRICT_FILE_ACCESS_TO`: ela SUBSTITUI essa lista padrão. Como `/home/node/.n8n-files/` já está liberado de fábrica, ligá-la só criaria uma segunda trava pra manter em sincronia, com risco de derrubar acessos que hoje funcionam.
 - `.n8n-files` NÃO é a mesma pasta que `.n8n` — não há colisão com o arquivo de chave de criptografia citado no aviso abaixo, e o volume `n8n_data` não a cobre (daí o bind mount).
-- O bind mount é obrigatório, não opcional: `/home/node/.n8n-files/` está na camada gravável do container (o volume `n8n_data` cobre `/home/node/.n8n`, que é outra pasta), então sem o mount os 5 JSONs — incluindo `cobrancas.json`, que guarda o estado das cobranças em aberto — seriam PERDIDOS no próximo `docker rm`, que é justo o passo 3 do procedimento de recriação logo abaixo.
+- O bind mount é obrigatório, não opcional: `/home/node/.n8n-files/` está na camada gravável do container (o volume `n8n_data` cobre `/home/node/.n8n`, que é outra pasta), então sem o mount os JSONs — incluindo `cobrancas.json`, que guarda o estado das cobranças em aberto — seriam PERDIDOS no próximo `docker rm`, que é justo o passo 3 do procedimento de recriação logo abaixo.
 
 **⚠️ ATENÇÃO CRÍTICA — nunca usar o nome "config" sozinho**: existe um ARQUIVO (não pasta) em `/home/node/.n8n/config` que pertence ao PRÓPRIO n8n — arquivo interno de configuração que contém a chave de criptografia usada para proteger as credenciais salvas (Gmail, Drive, Box, Claude API). NUNCA criar pasta/arquivo chamado "config" direto dentro de `/home/node/.n8n/`, nem apagar/sobrescrever esse arquivo — quebraria o acesso a TODAS as credenciais já configuradas. Por isso o projeto usa o nome `box-fish-config` (com prefixo), evitando colisão.
 
@@ -134,6 +140,16 @@ PENDENTE: valores são estimativa pré-implementação; confirmar custo real ap�
 NUNCA apagar o volume `n8n_data`.
 
 **Aviso sobre o terminal SSH**: o terminal SSH pelo navegador (Google Cloud Console) às vezes gruda várias linhas coladas de uma vez, causando erros. Sempre colar comandos em blocos de uma linha só (usar `printf` com `\n` literal para conteúdo multi-linha dentro de um arquivo), ou colar comando por comando.
+
+### 7.7 Modelos de IA por etapa (decisão de 06/12/2026)
+- **Execução**: em produção, o disparo automático é o Schedule Trigger (seção 7.1: dias úteis, às 9h, 12h, 15h, 18h e 21h). O Manual Trigger fica só para teste (seção 13.2). O Schedule continua desligado até o OK explícito do Claudio para a produção.
+- **Haiku**: classificação e tarefas simples (por exemplo, decidir se a linha é NOTA ou RECIBO). Os pontos de IA da Fase 1 estão na seção 7.1; o modelo de cada um é confirmado na implementação.
+- **Sonnet**: leitura dos campos da nota fiscal (extração do PDF ou da imagem, Fase 2).
+- **Opus**: só como escalonamento, por um nó IF/Switch, quando a extração falhar na validação ou vier incompleta. Nunca como modelo padrão. Se mesmo assim falhar, vale a regra geral de segurança da seção 7.1: parar o processamento da linha e alertar no Telegram, sem adivinhar.
+- **Prompt caching**: avaliar para o prompt fixo. Se o nó nativo do n8n não expuser `cache_control`, usar HTTP Request. Conferir na documentação oficial o tamanho mínimo do trecho para o cache valer; abaixo disso ele não se aplica.
+- **Custo por execução**: registrar o modelo e os tokens de cada chamada (entrada, saída, leitura e gravação de cache) no `log_diario` e no resumo diário do Telegram (seção 7.3).
+- **Ids dos modelos**: ficam na configuração do workflow, não no spec. As credenciais não mudam (duas contas Anthropic, seção 7.1).
+- PENDENTE: levantar qual modelo cada nó de IA usa hoje em `workflows/_fonte` (o spec anterior recomendava o Haiku 4.5, e o Console mostrou uso de Haiku 4.5 na chave de homologação) e recalcular a seção 7.5.
 
 ## 8. Acessos validados
 | Item | Status |
