@@ -166,9 +166,11 @@ explícita dele para o que está em "Livre"; ela vale como a autorização que o
 
 **Livre (não pergunte, relate no resumo):** tudo em HOMOLOG.
 - Gerar, validar, testar e publicar (deploy) os `.homolog.json`.
-- Rodar o despachante e a Fase 1 de homolog (Manual Trigger) pelo meio que você verificar que
-  funciona (por exemplo `docker exec n8n n8n execute --id <id>` na VM, ou a API). Na primeira vez,
-  teste o meio só com leitura (`--help`) e registre qual funcionou em `_saidas/`.
+- Rodar o despachante e a Fase 1 de homolog (Manual Trigger) na VM, sem o Claudio clicar:
+  `docker exec -e N8N_RUNNERS_BROKER_PORT=5680 n8n n8n execute --id <id> --rawOutput`. Verificado
+  em 06/12/2026 com um ZZ-TEMP; sem a variável falha (porta 5679 já em uso). A execução fica no
+  banco: leia o resultado pela API. Ainda não foi testado com o despachante nem com sub-workflow:
+  na primeira vez, confira o resultado e registre em `_saidas/`.
 - Escrever nas cópias `ZZ-HML_…`, inclusive mudar várias linhas e testar a planilha inteira, sempre
   pelo ciclo cirúrgico. Criar rascunhos de teste (nunca enviar).
 - Usar a VM por `gcloud compute ssh` (ver "Regras de trabalho"): ler arquivos, trocar os arquivos
@@ -337,7 +339,7 @@ inesperada, pare e relate; não contorne proteção.
 
 ## Infraestrutura (detalhes no `01-arquitetura-infra.md`, 7.6)
 
-- n8n em `https://n8n.carvalhodeoliveira.com`, Docker puro na VM `n8n-boxfish` (GCP, zona `us-east1-c`).
+- n8n em `https://n8n.carvalhodeoliveira.com`, Docker puro na VM `n8n-boxfish` (GCP, zona `us-east1-c`, IP externo estático `n8n-boxfish-ip`).
 - Chave da API do n8n no `.env` (gitignored). `scripts/lib/n8n_api.js` a carrega.
 - Config de execução: `/home/node/.n8n-files/box-fish-config/` no container ←
   `/opt/box-fish-config/` no host (bind mount). **Não use `/home/node/.n8n/`**: o n8n bloqueia

@@ -59,7 +59,7 @@ PENDENTE (06/12/2026): a tabela acima assume o Haiku 4.5 na extração. Com a de
 - Tipo de máquina: e2-small (upgrade do e2-micro original, por saturação de CPU). Não é Free Tier.
 - Faturamento: precisa estar ativo no projeto; sem ele a VM não liga (erro de 02/12/2026, resolvido ao ativar a conta completa).
 - SO: Ubuntu 22.04
-- IP externo: pode mudar se a instância for parada/reiniciada — sempre conferir no Console antes de assumir. Mudou duas vezes em 02/12/2026, e o registro A do Cloudflare precisou ser atualizado a cada vez. PENDENTE: reservar um IP estático e ligá-lo à VM.
+- IP externo: **estático** (reservado como `n8n-boxfish-ip`, 34.26.98.21, ligado à VM; confirmado em 06/12/2026). Antes da reserva ele mudou duas vezes em 02/12/2026 e o registro A do Cloudflare precisou ser atualizado a cada vez. Se a reserva for desfeita, o IP volta a mudar em qualquer reinício.
 
 **Domínio e HTTPS**
 - Domínio: `n8n.carvalhodeoliveira.com`
