@@ -399,4 +399,4 @@ inesperada, pare e relate; não contorne proteção.
   (já estão no `.gitignore`).
 - `scripts/referencia/` guarda os geradores ZZ-TEMP provados em 19–22/10, **só para leitura**.
   Eles não rodam do lugar novo, porque os caminhos são relativos à raiz.
-- A pasta da Michelle (`/home/claudio/Documentos/0.3 - MICHELLE_BOXFISH`) é **só leitura**.
+- A pasta da Michelle (`/home/claudio/Documentos/0.9_MICHELLE_BOXFISH`) é **só leitura**.
