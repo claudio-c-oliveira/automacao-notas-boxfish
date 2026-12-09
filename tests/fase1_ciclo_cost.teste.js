@@ -25,7 +25,7 @@ const criarMotor = require('./simulador/motor_q.js');
 const criarBox = require('./simulador/box_falso.js');
 
 const RAIZ = path.join(__dirname, '..');
-const PASTA_COST = path.resolve(process.argv[2] || '/home/claudio/Documentos/0.3 - MICHELLE_BOXFISH');
+const PASTA_COST = path.resolve(process.argv[2] || process.env.PASTA_COST || path.join(require('os').homedir(), 'Documentos', '0.9_MICHELLE_BOXFISH'));
 const SAIDA = path.join(RAIZ, '_lixo');
 const ARQUIVOS = {
   S01: { nome: 'BR_SMTC_S01__COST REPORT_VS_EXECUÇÃO_22.09.xlsx', sha1: 'ebdb972082bb85f3eb9cca2f2b62c5a69acb77bf' },

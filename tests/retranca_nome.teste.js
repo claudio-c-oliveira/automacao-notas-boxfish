@@ -50,3 +50,28 @@ t('normalização não altera os que continuam fora', () => {
   assert.strictEqual(normalizarNomeRetranca(FORA[0]), FORA[0]); assert.strictEqual(normalizarNomeRetranca(FORA[1]), FORA[1]); assert.strictEqual(normalizarNomeRetranca(FORA[3]), FORA[3]);
 });
 console.log('\n' + ok + ' testes ok');
+
+// ── Número da nota (09/12/2026): 1 a 6 dígitos é o mesmo número ─────────────────────────────
+const { numerosIguais } = require('../scripts/fase2_logica.js');
+const pdf = (n) => '10.11_BR_SMTC_REUNION_S01_X LTDA_#' + n + '.pdf';
+t('#34, #0034 e #000034 são o mesmo número e viram numero6 000034', () => {
+  for (const n of ['34', '0034', '000034']) { const r = lerRetranca(pdf(n)); assert.ok(r && r.numeroValido, n); assert.strictEqual(r.numero6, '000034'); assert.strictEqual(r.numeroBruto, n); assert.ok(numerosIguais(r.numero, '000034')); }
+});
+t('numero devolve como veio e a comparação com a linha é numérica', () => {
+  assert.ok(numerosIguais('34', '000034')); assert.ok(numerosIguais('0034', '34')); assert.ok(numerosIguais('000034', '34'));
+  assert.ok(!numerosIguais('34', '000035')); assert.ok(!numerosIguais('34', '')); assert.ok(!numerosIguais('', '')); assert.ok(!numerosIguais('34', 'ABC'));
+});
+t('1 e 6 dígitos válidos; 7 dígitos e não numérico não são número válido', () => {
+  assert.strictEqual(lerRetranca(pdf('1')).numero6, '000001'); assert.strictEqual(lerRetranca(pdf('123456')).numero6, '123456');
+  for (const n of ['1234567', '0000034', 'BOLETO', 'F691461E73', '3A4', '14-18']) { const r = lerRetranca(pdf(n)); assert.ok(r, n); assert.strictEqual(r.numeroValido, false, n); assert.strictEqual(r.numero6, null, n); assert.strictEqual(r.numeroBruto, n); }
+  for (const n of ['BOLETO', 'F691461E73', '3A4']) assert.strictEqual(lerRetranca(pdf(n)).numero, null, n);
+});
+t('comparação com a coluna E: zeros e hífens removidos dos dois lados', () => {
+  assert.ok(numerosIguais('000149', '14-9')); assert.ok(numerosIguais(lerRetranca(pdf('000149')).numero, '14-9')); assert.ok(numerosIguais('14-9', '149'));
+  assert.ok(numerosIguais('34', '000034')); assert.ok(numerosIguais('0034', '000034')); assert.ok(!numerosIguais('34', '000035')); assert.ok(!numerosIguais('149', '14-8'));
+});
+t('leitura legada de numero preservada (apólice longa e rateio com hífen)', () => {
+  assert.strictEqual(lerRetranca(pdf('100022345')).numero, '100022345'); assert.strictEqual(lerRetranca(pdf('14-18')).numero, '14-18');
+  assert.ok(numerosIguais('14-18', '14-18'));
+});
+console.log('\n' + ok + ' testes ok no total');

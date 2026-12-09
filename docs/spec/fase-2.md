@@ -31,6 +31,12 @@ Formato: [dia.mês do vencimento]_BR_SMTC_[IDENTIFICADOR DO PROJETO]_[RAZÃO SOC
 | Reunion | REUNION_S01 | 10.09_BR_SMTC_REUNION_S01_BARLAVENTO FILMES LTDA_#000000 |
 | Soft Pré | SOFT PRE_S02 (sem underline) | 10.08_BR_SMTC_SOFT PRE_S02_BARLAVENTO FILMES LTDA_#000000 |
 
+> **Normalização do nome antes do reconhecimento (09/12/2026).** Não é regra nova: é validação adicional dentro do padrão acima. Antes de reconhecer o nome de um PDF, a automação normaliza: (a) se faltar `BR_` logo depois de `DD.MM_` (ex.: `10.11_SMTC_…`), trata como `DD.MM_BR_SMTC_…`; (b) `SOFTPRE` (sem espaço) é tratado como `SOFT PRE`. Vale só para o identificador completo (`REUNION_S01` e `SOFT PRE_S02`); não vale para `S01`/`S02` soltos fora da ordem do padrão (`10.10_SMTC_S02_SOFT PRE_…` continua fora; o `S01` solto do AREP segue válido só no padrão normal, com `BR_`, como na tabela acima). `Comprovantes - …` e `.xlsx` continuam fora. O PDF é arquivado com o nome original, sem renomear. Implementação: `normalizarNomeRetranca` e `lerRetranca` em `scripts/fase2_logica.js`; testes em `tests/retranca_nome.teste.js`.
+>
+> **Número da nota (09/12/2026).** O número correto tem 6 dígitos com zeros à esquerda (ex.: nota 34 = `000034`). Na Fase 2, a IA grava o número com 6 dígitos na planilha e, se a formatação da célula estiver cortando os zeros, ajusta para que fique com 6 dígitos. Se o PDF vier com menos dígitos (ex.: `#34`), é o mesmo número: a automação não para e arquiva normalmente com o nome original do PDF. Ao comparar o número do PDF com o da coluna E, vale a regra já autorizada na seção 4.2 (11/09): remover zeros à esquerda e hífens dos dois lados antes de comparar (ex.: `000149` e `14-9` viram `149` e batem; `#34` e `000034` viram `34` e batem). Número do PDF com mais de 6 dígitos, ou que não bata com a linha depois dessa normalização, não é arquivado e fica registrado para conferência.
+>
+> **Pasta de função do destino (09/12/2026).** O nome da pasta é `<código da coluna B> - <coluna C>` (verificado em 30 de 30 pastas do Soft Pré; conferir também para a Reunion). A chave é o código da coluna B: se não existir pasta com esse código no destino, a automação cria a pasta com esse nome e arquiva. Se houver mais de uma candidata ou dúvida real, não cria e registra para decisão.
+
 
 ## 4.2 Os dois salvamentos de nota fiscal (não confundir)
 

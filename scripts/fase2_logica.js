@@ -267,8 +267,25 @@ function lerRetranca(nome) {
   const partes = resto.split('_');
   return {
     dia: m[1], mes: m[2], identificador: m[3].toUpperCase(), fornecedor: partes[0], descritores: partes.slice(1),
-    numero: numero && /^[0-9-]+$/.test(numero) ? numero : null, numeroBruto: numero,
+    // Número da nota: 1 a 6 dígitos é o MESMO número com zeros à esquerda (#34 = #000034): numero6 e
+    // numeroValido = true. Mais de 6 dígitos, hífen ou não numérico: numeroValido = false (não arquivar por
+    // este caminho; registrar para conferência). `numero` mantém a leitura legada (dígitos ou hífen, de
+    // qualquer tamanho; ex.: apólice #100022345, rateio "14-18") para o levantamento não mudar de resultado.
+    numero: numero && /^[0-9-]+$/.test(numero) ? numero : null,
+    numeroBruto: numero,
+    numero6: numero && /^[0-9]{1,6}$/.test(numero) ? numero.padStart(6, '0') : null,
+    numeroValido: !!(numero && /^[0-9]{1,6}$/.test(numero)),
   };
+}
+
+/**
+ * Compara o número do PDF com o da linha do Cost de forma NUMÉRICA (ignora zeros à esquerda e hífen).
+ * @returns {boolean} false se qualquer um for vazio ou não numérico.
+ */
+function numerosIguais(a, b) {
+  const n = (x) => { const t = String(x == null ? '' : x).trim().replace(/-/g, ''); return /^[0-9]+$/.test(t) ? t.replace(/^0+/, '') || '0' : null; };
+  const x = n(a), y = n(b);
+  return x !== null && y !== null && x === y;
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -287,6 +304,7 @@ module.exports = {
   gerarRetranca,
   normalizarNomeRetranca,
   lerRetranca,
+  numerosIguais,
   montarNomePastaVencimento,
   montarNomePastaFuncao,
   avaliarPendenciaIdentificacao,
