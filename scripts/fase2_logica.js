@@ -233,6 +233,45 @@ function correlacionarRespostaMichelle(mensagemRecebida, pendencias) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────
+// Reconhecimento do nome do PDF da nota (seção 4.1) — rodada 40
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Normaliza ANTES do reconhecimento (validação adicional dentro do padrão da 4.1, não é regra nova):
+ *  - falta "BR_" logo depois de "DD.MM_" ("10.11_SMTC_..." vira "10.11_BR_SMTC_...");
+ *  - "SOFTPRE" (sem espaço) vira "SOFT PRE".
+ * Vale SÓ para o identificador completo (REUNION_S01 e SOFT PRE_S02). S01/S02 soltos não são
+ * normalizados (ex.: "10.10_SMTC_S02_SOFT PRE_..." continua fora). Não toca no resto do nome.
+ * @param {string} nome
+ * @returns {string}
+ */
+function normalizarNomeRetranca(nome) {
+  const n = String(nome).normalize('NFC');
+  const m = n.match(/^(\d{2}\.\d{2}_)(BR_)?(SMTC_)(REUNION_S01|SOFT ?PRE_S02)(_.*)$/i);
+  if (!m) return n;
+  const ident = m[4].toUpperCase().replace('SOFTPRE', 'SOFT PRE');
+  return m[1] + 'BR_' + m[3] + ident + m[5];
+}
+
+/**
+ * Lê o nome do PDF no padrão da 4.1, depois da normalização. Devolve null se não for nota no padrão.
+ * @param {string} nome
+ * @returns {{dia:string, mes:string, identificador:string, fornecedor:string, descritores:string[], numero:(string|null), numeroBruto:(string|null)}|null}
+ */
+function lerRetranca(nome) {
+  const m = normalizarNomeRetranca(nome).match(/^(\d{2})\.(\d{2})_BR_SMTC_(REUNION_S01|SOFT PRE_S02|S01|S02)_(.+)\.pdf$/i);
+  if (!m) return null;
+  let resto = m[4], numero = null;
+  const iH = resto.lastIndexOf('_#');
+  if (iH >= 0) { numero = resto.slice(iH + 2); resto = resto.slice(0, iH); }
+  const partes = resto.split('_');
+  return {
+    dia: m[1], mes: m[2], identificador: m[3].toUpperCase(), fornecedor: partes[0], descritores: partes.slice(1),
+    numero: numero && /^[0-9-]+$/.test(numero) ? numero : null, numeroBruto: numero,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
 // Exports (pra teste local com Node.js fora do n8n).
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -246,6 +285,8 @@ module.exports = {
   parseRespostaIA,
   formatarNumeroNota,
   gerarRetranca,
+  normalizarNomeRetranca,
+  lerRetranca,
   montarNomePastaVencimento,
   montarNomePastaFuncao,
   avaliarPendenciaIdentificacao,
